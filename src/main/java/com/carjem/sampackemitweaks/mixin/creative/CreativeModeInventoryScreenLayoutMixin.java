@@ -4,11 +4,13 @@ import com.carjem.sampackemitweaks.creative.CreativeLayout;
 import com.carjem.sampackemitweaks.mixin.itemgroups.ItemPickerMenuAccessor;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
 import net.minecraft.core.NonNullList;
@@ -179,8 +181,10 @@ public abstract class CreativeModeInventoryScreenLayoutMixin extends EffectRende
     private void sampack_emitweaks$relayoutForInventory(CreativeModeTab tab, CallbackInfo ci) {
         if (sampack_emitweaks$relayoutInProgress || CreativeLayout.get().sameSize(CreativeLayout.forTab(tab))) return;
 
+        // A tab picked from another screen (Axiom's colour picker) while this one is hidden; that
+        // screen reopens this one next, and init selects the tab again, so relayout then.
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
+        if (mc.player == null || mc.screen != (Object) this) return;
 
         sampack_emitweaks$relayoutInProgress = true;
         try {
@@ -292,7 +296,8 @@ public abstract class CreativeModeInventoryScreenLayoutMixin extends EffectRende
 
         CreativeLayout layout = CreativeLayout.get();
         boolean left = sampack_emitweaks$isLeftSide(tab);
-        boolean selected = tab == selectedTab;
+        // Drawn for another screen (Axiom's), none of this screen's tabs is the open one.
+        boolean selected = tab == selectedTab && !sampack_emitweaks$drawnForOtherScreen();
         int index = sampack_emitweaks$sideIndex(tab);
         int count = sampack_emitweaks$sideCount(tab);
         ResourceLocation[] sprites = left
@@ -312,6 +317,43 @@ public abstract class CreativeModeInventoryScreenLayoutMixin extends EffectRende
         graphics.renderItem(icon, iconX, iconY);
         graphics.renderItemDecorations(font, icon, iconX, iconY);
         graphics.pose().popPose();
+    }
+
+    // Axiom's colour picker and gradient helper are screens of their own that draw, hover and
+    // click this screen's tabs through these methods, for every tab rather than the current
+    // page's. NeoForge puts a tab that isn't on the page at column 4 of the top row, so they would
+    // all pile up there; skip them. Axiom passes click positions relative to its own vanilla-size
+    // panel, while the tabs are placed around this screen's (same center, possibly larger), so
+    // move them into this panel's frame. Drawing and hovering use screen positions already.
+
+    @Unique
+    private boolean sampack_emitweaks$onPage(CreativeModeTab tab) {
+        return currentPage.getVisibleTabs().contains(tab);
+    }
+
+    @Unique
+    private boolean sampack_emitweaks$drawnForOtherScreen() {
+        return Minecraft.getInstance().screen != (Object) this;
+    }
+
+    @WrapMethod(method = "checkTabClicked")
+    private boolean sampack_emitweaks$clickFromOtherScreen(CreativeModeTab tab, double relativeMouseX, double relativeMouseY, Operation<Boolean> original) {
+        if (!sampack_emitweaks$onPage(tab)) return false;
+        if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> other && other != (Object) this) {
+            relativeMouseX += other.getGuiLeft() - leftPos;
+            relativeMouseY += other.getGuiTop() - topPos;
+        }
+        return original.call(tab, relativeMouseX, relativeMouseY);
+    }
+
+    @Inject(method = "checkTabHovering", at = @At("HEAD"), cancellable = true)
+    private void sampack_emitweaks$hoverOffPageTab(GuiGraphics graphics, CreativeModeTab tab, int mouseX, int mouseY, CallbackInfoReturnable<Boolean> cir) {
+        if (!sampack_emitweaks$onPage(tab)) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "renderTabButton", at = @At("HEAD"), cancellable = true)
+    private void sampack_emitweaks$skipOffPageTab(GuiGraphics graphics, CreativeModeTab tab, CallbackInfo ci) {
+        if (!sampack_emitweaks$onPage(tab)) ci.cancel();
     }
 
     @Inject(method = "checkTabClicked", at = @At("HEAD"), cancellable = true)
