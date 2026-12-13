@@ -2,6 +2,7 @@ package com.carjem.sampackemitweaks;
 
 import com.carjem.sampackemitweaks.client.SampackEmiTweaksClient;
 import com.carjem.sampackemitweaks.compat.ItemAbilityItemsCache;
+import com.carjem.sampackemitweaks.compat.SharedTagStacks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -23,7 +24,10 @@ public class SampackEmiTweaks {
     public static final Logger LOGGER = LoggerFactory.getLogger("Sampack EMI Tweaks");
 
     public SampackEmiTweaks(IEventBus modBus, ModContainer container) {
-        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, event -> ItemAbilityItemsCache.clear());
+        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, event -> {
+            ItemAbilityItemsCache.clear();
+            SharedTagStacks.clear();
+        });
         if (FMLEnvironment.dist == Dist.CLIENT) {
             SampackEmiTweaksClient.init(modBus, container);
         }

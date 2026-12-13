@@ -1,5 +1,6 @@
 package com.carjem.sampackemitweaks.pristine;
 
+import com.carjem.sampackemitweaks.SampackEmiTweaks;
 import com.carjem.sampackemitweaks.mixin.pristine.CreativeModeTabRegistryAccessor;
 import com.carjem.sampackemitweaks.tabs.CreativeTabRules;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -10,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +73,59 @@ public final class PristineTabs {
     /** Bumped by every tab build, so a reader can tell whether anything was rebuilt since. */
     public static int generation() {
         return generation;
+    }
+
+    /**
+     * Every tab of {@link #registryOrder()} with its search-tab items as last built, when that
+     * build is exactly what buildContents(parameters) would give now; null when any is not.
+     *
+     * Each tab must have been last built with these parameters, compared as vanilla's needsUpdate
+     * and ModernFix's build memo compare them (the same registries object, not merely equal ones),
+     * except that a build with operator permissions also serves a request without them. The game
+     * builds with permissions when the operator tab is shown; EMI always asks without, so a strict
+     * match would rebuild every tab on each join, and the creative screen would rebuild them again.
+     * The non-category tabs (the search tab among them) are filled from the category tabs, so each
+     * must have been built after the last category tab was. Logs why it says no.
+     */
+    public static @Nullable Map<CreativeModeTab, Collection<ItemStack>> searchItemsBuiltWith(
+            CreativeModeTab.ItemDisplayParameters parameters) {
+        List<CreativeModeTab> tabs = registryOrder();
+        Map<CreativeModeTab, Collection<ItemStack>> items = new IdentityHashMap<>(tabs.size() * 2);
+        int lastCategory = 0;
+        int firstOther = Integer.MAX_VALUE;
+        for (CreativeModeTab tab : tabs) {
+            Snapshot snapshot = get(tab);
+            if (snapshot == null) {
+                return no("{} has not been built", BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab));
+            }
+            CreativeModeTab.ItemDisplayParameters built = snapshot.parameters();
+            // a build with permissions only adds the operator items, which EMI indexes from the registry anyway
+            if (built.needsUpdate(parameters.enabledFeatures(), built.hasPermissions(), parameters.holders())
+                    || (parameters.hasPermissions() && !built.hasPermissions())) {
+                return no("{} was built with other parameters (permissions {} vs {}, same registries {})",
+                        snapshot.id(), built.hasPermissions(), parameters.hasPermissions(),
+                        built.holders() == parameters.holders());
+            }
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY) {
+                lastCategory = Math.max(lastCategory, snapshot.generation());
+            } else {
+                firstOther = Math.min(firstOther, snapshot.generation());
+            }
+            items.put(tab, snapshot.searchItems());
+        }
+        if (firstOther < lastCategory) {
+            return no("a category tab was rebuilt after the search tab", null);
+        }
+        SampackEmiTweaks.LOGGER.info("Reusing the {} creative tabs as built for EMI's index", tabs.size());
+        return items;
+    }
+
+    private static <T> @Nullable T no(String why, @Nullable Object a, Object... rest) {
+        Object[] args = new Object[rest.length + 1];
+        args[0] = a;
+        System.arraycopy(rest, 0, args, 1, rest.length);
+        SampackEmiTweaks.LOGGER.info("Building the creative tabs for EMI's index: " + why, args);
+        return null;
     }
 
     /** Every registered tab but the pack's custom ones, in registry order: vanilla's allTabs() without them. */

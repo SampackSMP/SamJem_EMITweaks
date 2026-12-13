@@ -7,11 +7,18 @@
     "ComputerCraftCommonHooksMixin",
     "SablePhysicsPropertiesLoaderMixin",
     "OwoDerivedComponentMapMixin",
+    "OwoDerivedComponentMapAccessor",
+    "PatchedDataComponentMapAccessor",
+    "OwoItemStackUnwrapMixin",
+    "IngredientTagValueShareMixin",
+    "ModernFixIngredientStacksShareMixin",
+    "QuarkCapturedAttributesMixin",
     "FarmersDelightItemAbilityIngredientMixin",
     "BclibAnvilRecipeMixin"
   ],
   "client": [
     "EmiTradesPluginMixin",
+    "TwilightUncraftingEmiMixin",
     "EnhancedTooltipsTabCollectorMixin",
     "SablePhysicsPropertyPacketMixin",
     "PuzzlesLibModelLocationsMixin",

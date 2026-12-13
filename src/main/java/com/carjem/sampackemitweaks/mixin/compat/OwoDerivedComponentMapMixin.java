@@ -1,13 +1,11 @@
 package com.carjem.sampackemitweaks.mixin.compat;
 
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponentPatch;
+import com.carjem.sampackemitweaks.compat.OwoDerivation;
 import net.minecraft.core.component.PatchedDataComponentMap;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -32,29 +30,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "io.wispforest.owo.ext.DerivedComponentMap", remap = false)
 public class OwoDerivedComponentMapMixin {
 
-    @Unique
-    private static final ClassValue<Boolean> sampack_emitweaks$derives = new ClassValue<>() {
-        @Override
-        protected Boolean computeValue(Class<?> itemClass) {
-            try {
-                return !itemClass
-                        .getMethod("deriveStackComponents", DataComponentMap.class, DataComponentPatch.Builder.class)
-                        .getDeclaringClass()
-                        .getName()
-                        .equals("io.wispforest.owo.ext.OwoItem");
-            } catch (NoSuchMethodException e) {
-                return true;
-            }
-        }
-    };
-
     @Shadow
     @Final
     private PatchedDataComponentMap delegate;
 
     @Inject(method = "derive", at = @At("HEAD"), cancellable = true)
     private void sampack_emitweaks$skipNoOpDerive(ItemStack stack, CallbackInfo ci) {
-        if (this.delegate.isPatchEmpty() && !sampack_emitweaks$derives.get(stack.getItem().getClass())) {
+        if (this.delegate.isPatchEmpty() && !OwoDerivation.derives(stack.getItem())) {
             ci.cancel();
         }
     }
