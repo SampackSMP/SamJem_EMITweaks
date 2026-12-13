@@ -29,7 +29,9 @@
     "RemiGroupStackIconMixin",
     "RemiNestedGroupsMixin",
     "RemiNestedStackManagerMixin",
-    "RemiNestedLayoutMixin"
+    "RemiNestedLayoutMixin",
+    "EmiLootTitleKeyMixin",
+    "EveryCompatTabItemsMixin"
   ],
   "server": [],
   "injectors": {

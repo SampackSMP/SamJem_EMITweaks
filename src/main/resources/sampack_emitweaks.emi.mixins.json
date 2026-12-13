@@ -18,7 +18,10 @@
     "EmiSearchWidgetMixin",
     "EmiScreenManagerSearchMixin",
     "EmiConfigScreenMixin",
-    "GameRendererSearchMixin"
+    "GameRendererSearchMixin",
+    "EmiRecipesSingleBakeMixin",
+    "ReceivingLevelScreenEmiHoldMixin",
+    "ServerPlayerSpawnInvulnerableAccessor"
   ],
   "server": [],
   "injectors": {
